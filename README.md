@@ -1,83 +1,106 @@
-#  TypeORM / Express / TypeScript RESTful API boilerplate
+# Лабораторна робота 4
 
-[![CI][build-badge]][build-url]
-[![TypeScript][typescript-badge]][typescript-url]
-[![prettier][prettier-badge]][prettier-url]
-![Heisenberg](misc/heisenberg.png)
+Розгорнув і перевірив бойлерплейт бекенду [typeorm-express-typescript](https://github.com/mkosir/typeorm-express-typescript) (Express, TypeORM, Postgres). Запустив його в Docker, перевірив таблиці й сіди в базі, протестував авторизацію і захищені ендпоінти в Postman, пройшов вправу з міграцією і дебаг. Опис самого бойлерплейта від автора лежить у `docs/boilerplate-README.md`.
 
-Boilerplate with focus on best practices and painless developer experience:
+Від методички відійшов в одному місці: база не в контейнері на моєму ПК, а на моєму окремому сервері Postgres (`inotsleep.com`, база й користувач `kpz_lab4`). Docker піднімає тільки контейнер бекенду. Запуск із базою в контейнері, як у методичці, теж лишився: `npm run docker:dev`.
 
-- Minimal setup that can be extended 🔧
-- Spin it up with single command 🌀
-- TypeScript first
-- RESTful APIs
-- JWT authentication with role based authorization
+Працював на Windows 11 з Node.js 24.21.0, npm 11.19.0, Docker Desktop 4.93 (Engine 29.8.1, WSL 2.7.13) і VS Code замість WebStorm.
 
-## Requirements
+Запуск
 
-- [Node v16+](https://nodejs.org/)
-- [Docker](https://www.docker.com/)
+```bash
+git clone -c core.autocrlf=false https://github.com/INotSleep/backend-boilerplate-lab4.git
+cd backend-boilerplate-lab4
+npm install
+cp .env.example .env
+```
 
-## Running
+У `.env` треба вказати свою базу: `PG_HOST`, `PG_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`. Сам `.env` у репозиторій не потрапляє, в `.env.example` є підказки для кожного варіанту.
 
-_Easily set up a local development environment with single command!_
+```bash
+npm run migration:run:dev
+npm run seed:run:dev
+npm run dev
+```
 
-- clone the repo
-- `npm run docker:dev` 🚀
+Або те саме в Docker, з тим самим `.env`. Контейнер сам виконує міграції й сіди:
 
-Visit [localhost:4000](http://localhost:4000/) or if using Postman grab [config](/postman).
+```bash
+npm run docker:remote
+```
 
-### _What happened_ 💥
+Сервер слухає `http://localhost:4000`, ендпоінти під `/v1`. Вхід для перевірки: `admin@admin.com` / `pass1` (роль ADMINISTRATOR) або `standard@standard.com` / `pass1` (роль STANDARD).
 
-Containers created:
+Що змінив у бойлерплейті
 
-- Postgres database container seeded with 💊 Breaking Bad characters in `Users` table (default credentials `user=walter`, `password=white` in [.env file](./.env))
-- Node (v16 Alpine) container with running boilerplate RESTful API service
-- and one Node container instance to run tests locally or in CI
+Склонував з `-c core.autocrlf=false`, бо в мене Git за замовчуванням ставить CRLF, а `scripts/*.sh` виконуються в Linux-контейнері.
 
-## Features:
+Скрипти `dev`, `migration:*` і `seed:*:dev` переписав через `cross-env` і прямий виклик `node_modules/typeorm/cli.js`, як у методичці. Без цього `cmd.exe` не розуміє запис `ЗМІННА=значення команда`, а `.bin/typeorm` на Windows є shell-обгорткою, яку `ts-node` не може виконати. Префікс `PG_HOST=localhost` зі скриптів прибрав, адреса бази тепер тільки в `.env`.
 
-- [Express](https://github.com/expressjs/express) framework
-- [TypeScript v4](https://github.com/microsoft/TypeScript) codebase
-- [TypeORM](https://typeorm.io/) using Data Mapper pattern
-- [Docker](https://www.docker.com/) environment:
-  - Easily start local development using [Docker Compose](https://docs.docker.com/compose/) with single command `npm run docker:dev`
-  - Connect to different staging or production environments `npm run docker:[stage|prod]`
-  - Ready for **microservices** development and deployment.  
-    Once API changes are made, just build and push new docker image with your favourite CI/CD tool  
-    `docker build -t <username>/api-boilerplate:latest .`  
-    `docker push <username>/api-boilerplate:latest`
-  - Run unit, integration (or setup with your frontend E2E) tests as `docker exec -ti be_boilerplate_test sh` and `npm run test`
-- Contract first REST API design:
-  - never break API again with HTTP responses and requests payloads using [type definitions](./src/types/express/index.d.ts)
-  - Consistent schema error [response](./src/utils/response/custom-error/types.ts). Your frontend will always know how to handle errors thrown in `try...catch` statements 💪
-- JWT authentication and role based authorization using custom middleware
-- Set local, stage or production [environmental variables](./config) with [type definitions](./src/types/ProcessEnv.d.ts)
-- Logging with [morgan](https://github.com/expressjs/morgan)
-- Unit and integration tests with [Mocha](https://mochajs.org/) and [Chai](https://www.chaijs.com/)
-- Linting with [ESLint](https://eslint.org/)
-- [Prettier](https://prettier.io/) code formatter
-- Git hooks with [Husky](https://github.com/typicode/husky) and [lint-staged](https://github.com/okonet/lint-staged)
-- Automated npm & Docker dependency updates with [Renovate](https://github.com/renovatebot/renovate) (set to patch version only)
-- Commit messages must meet [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/) format.  
-  After staging changes just run `npm run commit` and get instant feedback on your commit message formatting and be prompted for required fields by [Commitizen](https://github.com/commitizen/cz-cli)
+`cross-env` спочатку встановився версії 10, а вона потребує Node.js 20. Образ бекенду зібраний на `node:16.14.0-alpine`, тому в контейнері `npm run dev` не запустився б. Поставив `cross-env@7`, з ним працює і на Windows, і в контейнері.
 
-## Other awesome boilerplates:
+Для зовнішньої бази додав `docker-compose.remote-db.yml` і скрипт `npm run docker:remote`. Там тільки сервіс `be_boilerplate`, без `db_postgres`. У `scripts/be-node-dev.sh` очікування бази брало порт 5432 жорстко, тепер береться `PG_PORT`. Порт контейнерної бази в `docker-compose.dev.yml` змінив на `8432:5432`, як просить методичка.
 
-Each boilerplate comes with it's own flavor of libraries and setup, check out others:
+Postman-колекція з репозиторію не працювала: `baseUrl` дорівнював `http://localhost:4000`, і запити йшли на `/login` та `/users`, а сервер слухає `/v1/auth/login` і `/v1/users`. Усе поверталося 404. Виправив `baseUrl` на `{{host}}/v1` і додав `/auth` до запитів авторизації. Запит `/misc/change-language` все одно дає 404, такого маршруту в коді немає.
 
-- [Express and TypeORM with TypeScript](https://github.com/typeorm/typescript-express-example)
-- [Node.js, Express.js & TypeScript Boilerplate for Web Apps](https://github.com/jverhoelen/node-express-typescript-boilerplate)
-- [Express boilerplate for building RESTful APIs](https://github.com/danielfsousa/express-rest-es2017-boilerplate)
-- [A delightful way to building a RESTful API with NodeJs & TypeScript by @w3tecch](https://github.com/w3tecch/express-typescript-boilerplate)
+`.env` у бойлерплейті був у git разом із паролем. Прибрав його з індексу, додав у `.gitignore` і створив `.env.example`.
 
-[build-badge]: https://github.com/mkosir/express-typescript-typeorm-boilerplate/actions/workflows/main.yml/badge.svg
-[build-url]: https://github.com/mkosir/express-typescript-typeorm-boilerplate/actions/workflows/main.yml
-[typescript-badge]: https://badges.frapsoft.com/typescript/code/typescript.svg?v=101
-[typescript-url]: https://github.com/microsoft/TypeScript
-[prettier-badge]: https://img.shields.io/badge/code_style-prettier-ff69b4.svg
-[prettier-url]: https://github.com/prettier/prettier
+Запуск у Docker
 
-## Contributing
+Після `npm run docker:remote` контейнер встановив bash, дочекався `inotsleep.com:5432`, виконав `migration:run` і `seed:run` (обидва відповіли `No migrations are pending`, бо базу я вже підготував раніше) і запустив застосунок. У лозі є `Database connection success`, база `kpz_lab4`.
 
-All contributions are welcome!
+![Контейнер be_boilerplate і його лог у Docker Desktop](docs/report/01-docker-container-log.png)
+
+Після перевірки видалив контейнер командою `docker compose ... down`. У compose стоїть `restart: always`, і без цього контейнер після кожного перезапуску займав би порт 4000. Образ лишився, повторний запуск знову через `npm run docker:remote`.
+
+Перевірка бази
+
+Підключився до бази в pgAdmin. У `kpz_lab4` є таблиці `users`, `migrations` і `typeorm_metadata`. У `users` 11 рядків: 10 із сідів і користувач, якого я зареєстрував через `/v1/auth/register`.
+
+![Таблиця users у pgAdmin](docs/report/07-pgadmin-users.jpg)
+
+У `migrations` записані `CreateUsers`, `SeedUsers` і моя `AddUserBio` з вправи нижче.
+
+![Таблиця migrations у pgAdmin](docs/report/08-pgadmin-migrations.jpg)
+
+Тестування API
+
+Імпорт колекції в Postman без акаунта недоступний, тому запити з неї зібрав вручну. Запити йшли в бекенд у контейнері, це видно за шляхами `/app/src/...` у стеку помилок.
+
+Login з `admin@admin.com` повертає 200 і токен `Bearer ...`.
+
+![POST /v1/auth/login, 200](docs/report/02-postman-login.png)
+
+З токеном адміністратора `GET /v1/users` повертає список користувачів.
+
+![GET /v1/users від admin, 200](docs/report/03-postman-users-admin.png)
+
+З токеном `standard@standard.com` той самий запит повертає 401 з поясненням `Current role: STANDARD. Required role: ADMINISTRATOR`. Бойлерплейт тут віддає 401, хоча за змістом це 403.
+
+![GET /v1/users від standard, 401](docs/report/04-postman-users-standard.png)
+
+Свій профіль звичайний користувач отримати може: `GET /v1/users/2` повертає 200. Чужий `/v1/users/3` дає 401.
+
+![GET /v1/users/2 від standard, 200](docs/report/05-postman-own-profile.png)
+
+Без заголовка `Authorization` сервер повертає 400 `Authorization header not provided`. Неправильний пароль при вході дає 404 `Incorrect email or password`.
+
+![GET /v1/users без токена, 400](docs/report/06-postman-no-token.png)
+
+Етап 2: застосунок на Windows
+
+Окремо запустив `npm run dev` на Windows. Перший запуск з `.env` бойлерплейта дав `getaddrinfo ENOTFOUND db_boilerplate`: це ім'я контейнера, і його знає тільки DNS усередині мережі Docker. Після того як вписав у `.env` адресу свого сервера, з'явилося `Database connection success`. Той самий `.env` працює і для контейнера, і для запуску на Windows, бо база в обох випадках зовнішня.
+
+Вправа з міграцією
+
+Нічого не змінюючи в коді, виконав `npm run migration:generate -- Check`. У згенерованій міграції були `DROP COLUMN` і повторне створення колонок `email`, `username` і `name`. Причина в тому, що в базі ці колонки мають довжину (100, 40, 40), а в `User.ts` її немає.
+
+Запуск цієї міграції впав з `column "email" of relation "users" contains null values` і відкотився (ROLLBACK). До і після запуску в `users` було 11 рядків з email, дані не постраждали.
+
+Видалив міграцію `Check` і додав `length: 100`, `length: 40`, `length: 40` у `User.ts`. Повторна генерація відповіла `No changes in database schema were found`. Потім додав поле `bio` (`@Column({ nullable: true })`). Згенерована `AddUserBio` містить тільки `ADD "bio"` і `DROP COLUMN "bio"` у `down`, я її прочитав і застосував. Колонка `bio` є в базі.
+
+Дебаг
+
+Додав конфігурацію `dev` у `.vscode/launch.json`, вона запускає `npm run dev` під відладчиком VS Code. Поставив breakpoint на пошуку користувача в `src/controllers/auth/login.ts` і надіслав Login з Postman. Виконання зупинилося на рядку 15, у змінних видно `email` і `password` з тіла запиту, а в Debug Console є підключення до `kpz_lab4`.
+
+![Зупинка на breakpoint у login.ts](docs/report/09-vscode-breakpoint.png)
