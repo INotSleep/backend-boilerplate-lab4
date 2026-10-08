@@ -30,6 +30,9 @@ export class User {
   })
   name: string;
 
+  @Column({ nullable: true })
+  bio: string;
+
   @Column({
     default: 'STANDARD' as Role,
     length: 30,
